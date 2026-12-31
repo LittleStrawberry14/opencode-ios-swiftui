@@ -31,6 +31,7 @@ struct VoiceSettingsView: View {
                         title: "Engine",
                         options: VoiceEngine.allCases,
                         label: \.label,
+                        selection: $app.voiceEngine,
                         footer: app.voiceEngine.provider
                     )
                     RowDivider()
@@ -48,6 +49,7 @@ struct VoiceSettingsView: View {
                         title: "Voice",
                         options: CallVoice.allCases,
                         label: \.label,
+                        selection: $app.callVoice,
                         footer: "The voice used for spoken replies during a call."
                     )
                     RowDivider()
