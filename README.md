@@ -76,7 +76,7 @@ The 1024x1024 PNG is not checked in: `scripts/make_icon.py` generates it into `O
 
 ## Unsigned IPA via GitHub Actions
 
-The **iOS Unsigned IPA** workflow (`.github/workflows/ios-release.yml`) runs on `macos-15-intel`, installs XcodeGen if missing, generates the project, builds for `generic/platform=iOS` with signing disabled, and packages `build/OpenCode-unsigned.ipa`.
+The **iOS Unsigned IPA** workflow (`.github/workflows/ios-release.yml`) runs on `macos-latest`, installs XcodeGen if missing, generates the project, builds for `generic/platform=iOS` with signing disabled, and packages `build/OpenCode-unsigned.ipa`.
 
 | Trigger | What happens |
 |---|---|
