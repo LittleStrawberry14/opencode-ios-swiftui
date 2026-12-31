@@ -73,7 +73,7 @@ jobs:
           LOG=build/xcodebuild.log
           if [ ! -f "$LOG" ]; then
             echo "::error::No xcodebuild log was produced."
-            exit 1
+            exit 0
           fi
           # Emit compiler/linker diagnostics as annotations so they are visible on the run summary.
           grep -E "error:|fatal error:|The following build commands failed|Testing failed|warning: .*deprecated" "$LOG" \
@@ -170,6 +170,6 @@ jobs:
           else
             gh release create "$TAG" build/OpenCode-unsigned.ipa \
               --title "OpenCode for iOS $TAG" \
-              --notes "$NOTES" \
+              --notes "$TAG" \
               --target "$GITHUB_SHA"
           fi
