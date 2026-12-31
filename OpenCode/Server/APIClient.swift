@@ -213,7 +213,7 @@ final class APIClient: @unchecked Sendable {
         }
         let encodedCode = link.code.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? link.code
         let anonymous = ServerConfig(urlString: origins[0], password: "")
-        return try await withTaskGroup(of: Result<PairingResult, APIError>.self) { group in
+        return try await withThrowingTaskGroup(of: Result<PairingResult, APIError>.self) { group in
             for origin in origins {
                 group.addTask { [self] in
                     do {
@@ -240,7 +240,7 @@ final class APIClient: @unchecked Sendable {
                 }
             }
             var failures: [APIError] = []
-            for await result in group {
+            for try await result in group {
                 switch result {
                 case .success(let value):
                     group.cancelAll()
