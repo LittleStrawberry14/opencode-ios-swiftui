@@ -1,0 +1,156 @@
+name: iOS Unsigned IPA
+
+on:
+  push:
+    tags:
+      - "v*"
+    branches:
+      - main
+      - feat/ios18-swiftui
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create or update (for example v1.0.0). Leave empty to only build the artifact."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Generate app icon
+        run: python3 scripts/make_icon.py
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for generic iOS device (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project OpenCode.xcodeproj \
+            -scheme OpenCode \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build | tee build/xcodebuild.log
+
+      - name: Package unsigned IPA
+        id: package
+        run: |
+          set -euo pipefail
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/OpenCode.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::Expected app at $APP_PATH but it was not produced."
+            exit 1
+          fi
+
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/OpenCode.app
+          # Strip any signature leftovers so the IPA is clearly unsigned.
+          rm -rf build/ipa/Payload/OpenCode.app/_CodeSignature build/ipa/Payload/OpenCode.app/embedded.mobileprovision || true
+
+          (cd build/ipa && zip -qry ../OpenCode-unsigned.ipa Payload)
+          ls -lh build/OpenCode-unsigned.ipa
+
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenCode-unsigned-ipa
+          path: build/OpenCode-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: build/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release with unsigned IPA
+        if: steps.tag.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          VERSION: ${{ steps.package.outputs.version }}
+          BUILD: ${{ steps.package.outputs.build }}
+        run: |
+          set -euo pipefail
+          NOTES=$(cat <<EOF
+          Unsigned IPA for OpenCode for iOS ${VERSION} (build ${BUILD}).
+
+          ## Install
+          This build is **not signed** with an Apple Developer certificate, so iOS will not install it directly.
+
+          - **Sideload:** re-sign \`OpenCode-unsigned.ipa\` with your own Apple ID using AltStore, SideStore, or Sideloadly, then trust the signing app's profile in Settings › General › VPN & Device Management.
+          - **Own hardware / macOS:** unzip the IPA, then sign \`Payload/OpenCode.app\` with \`codesign\` and your provisioning profile before installing.
+
+          ## What's inside
+          Native SwiftUI client for OpenCode servers, targeting iOS 18 and later. No third-party dependencies.
+
+          See the README for the full feature list and the parts of the full app that are settings-only in this build.
+          EOF
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/OpenCode-unsigned.ipa --clobber
+            gh release edit "$TAG" --title "OpenCode for iOS $TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" build/OpenCode-unsigned.ipa \
+              --title "OpenCode for iOS $TAG" \
+              --notes "$NOTES" \
+              --target "$GITHUB_SHA"
+          fi
