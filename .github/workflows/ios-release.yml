@@ -53,6 +53,7 @@ jobs:
       - name: Build for generic iOS device (unsigned)
         run: |
           set -o pipefail
+          mkdir -p build
           xcodebuild \
             -project OpenCode.xcodeproj \
             -scheme OpenCode \
