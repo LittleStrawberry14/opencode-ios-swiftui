@@ -31,8 +31,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Restore app icon
-        run: bash scripts/restore-icon.sh
+      - name: Generate app icon
+        run: python3 scripts/make_icon.py
 
       - name: Show Xcode version
         run: xcodebuild -version
