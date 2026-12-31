@@ -1,0 +1,15 @@
+.DS_Store
+
+# XcodeGen output and build products
+OpenCode.xcodeproj/
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Locally captured reference material
+ref/
+
+# Decoded from AppIcon1024.png.base64 by scripts/restore-icon.sh
+OpenCode/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+OpenCode/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png.tmp
