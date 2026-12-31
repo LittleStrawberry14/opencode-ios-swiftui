@@ -76,13 +76,13 @@ The 1024x1024 PNG is not checked in: `scripts/make_icon.py` generates it into `O
 
 ## Unsigned IPA via GitHub Actions
 
-The **iOS Unsigned IPA** workflow (`.github/workflows/ios-release.yml`) runs on `macos-15`, installs XcodeGen if missing, generates the project, builds for `generic/platform=iOS` with signing disabled, and packages `build/OpenCode-unsigned.ipa`.
+The **iOS Unsigned IPA** workflow (`.github/workflows/ios-release.yml`) runs on `macos-15-intel`, installs XcodeGen if missing, generates the project, builds for `generic/platform=iOS` with signing disabled, and packages `build/OpenCode-unsigned.ipa`.
 
 | Trigger | What happens |
 |---|---|
 | Push a `v*` tag | Builds, uploads the artifact `OpenCode-unsigned-ipa` (30 days), and creates or updates the GitHub Release with the IPA attached. |
 | Manual run (`workflow_dispatch`) | Same as above when the `tag` input is set (for example `v1.0.0`); with no tag it only produces the artifact. |
-| Pull request against `main` | Same build to check compilation; uploads the artifact only and never creates a release. |
+| Pull request against `main`, or a push to `main` / `feat/ios18-swiftui` | Same build to check compilation; uploads the artifact only and never creates a release. |
 
 `xcodebuild.log` is uploaded on failure. The workflow uses the default `GITHUB_TOKEN` with `contents: write`, so no extra secrets are needed; repository Settings › Actions › General must allow workflow permissions **Read and write**.
 
