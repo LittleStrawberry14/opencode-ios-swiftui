@@ -170,6 +170,6 @@ jobs:
           else
             gh release create "$TAG" build/OpenCode-unsigned.ipa \
               --title "OpenCode for iOS $TAG" \
-              --notes "$TAG" \
+              --notes "$NOTES" \
               --target "$GITHUB_SHA"
           fi
