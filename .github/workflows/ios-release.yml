@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build:
     name: Build unsigned IPA
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
 
     steps:
@@ -66,6 +66,25 @@ jobs:
             DEVELOPMENT_TEAM="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
             build | tee build/xcodebuild.log
+
+      - name: Surface build errors
+        if: failure()
+        run: |
+          LOG=build/xcodebuild.log
+          if [ ! -f "$LOG" ]; then
+            echo "::error::No xcodebuild log was produced."
+            exit 1
+          fi
+          # Emit compiler/linker diagnostics as annotations so they are visible on the run summary.
+          grep -E "error:|fatal error:|The following build commands failed|Testing failed|warning: .*deprecated" "$LOG" \
+            | sort -u | head -40 | while IFS= read -r line; do
+              line="${line//%/%25}"
+              line="${line//$'\r'/}"
+              printf '::error::%s\n' "$line"
+            done
+          echo "::group::Last 80 lines of xcodebuild log"
+          tail -80 "$LOG"
+          echo "::endgroup::"
 
       - name: Package unsigned IPA
         id: package
